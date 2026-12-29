@@ -85,9 +85,13 @@ def rule_score(
     job_title = tokens(job.title)
     title_score = len(title_pref & job_title) / max(1, min(len(title_pref), 3)) if title_pref else 0.5
     title_score = min(1.0, title_score)
-    desc_tokens = tokens(job.description) | job_title
-    skill_set = {s.lower() for s in skills}
-    matched = sorted(s for s in skill_set if s and (s in desc_tokens or s in (job.description or "").lower()))
+    posting = f"{job.title or ''}\n{job.description or ''}".lower()
+    skill_set = {s.strip().lower() for s in skills if s.strip()}
+    # Keep punctuation in C++ and C# without matching Java in JavaScript.
+    matched = sorted(
+        skill for skill in skill_set
+        if re.search(r"(?<![\w+#])" + re.escape(skill) + r"(?![\w+#])", posting)
+    )
     skill_score = min(1.0, len(matched) / max(1, min(len(skill_set), 8))) if skill_set else 0.5
     days = (datetime.now(UTC) - job.posted_at).days if job.posted_at else 30
     recency = 1.0 if days <= 7 else 0.6 if days <= 30 else 0.3
